@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         白石真独轮车
 // @namespace    urn:baishizhen-wheel:live
-// @version      1.1.1
-// @description  B 站直播语录工具，内置三款白石真插画皮肤。可搜索、收藏、随机抽取，手动或定时发送。每 40 字或按房间更低上限分段，明确被屏蔽时标红并可换句。
+// @version      1.2.0
+// @description  B 站直播语录工具，内置三套角色皮肤。按内容筛选、搜索、收藏和随机抽取，支持手动或定时发送。每 40 字或按更低房间上限分段，被屏蔽时标红并可换句。
 // @match        https://live.bilibili.com/*
 // @noframes
 // @run-at       document-idle
@@ -3930,7 +3930,7 @@ select,input,textarea{min-width:0;background:var(--card);border:1px solid var(--
 .ico{width:16px;height:16px;flex-shrink:0;pointer-events:none}
 .sq{padding:0;width:27px;height:27px;background:none;border:1px solid transparent;color:var(--hint);border-radius:7px;flex:none}
 .sq:hover:not(:disabled){background:var(--soft);border-color:transparent}
-section{position:relative;display:flex;flex-direction:column;overflow:hidden;width:min(398px,calc(100vw - 12px));height:min(644px,max(230px,calc(100vh - 128px)),var(--page-panel-limit,100vh));margin:0;border-radius:17px;box-shadow:0 18px 55px #11243d35,0 2px 10px #11243d19;background:var(--paper);color:var(--fg);container-type:size;isolation:isolate}
+section{position:relative;display:flex;flex-direction:column;overflow:hidden;width:min(398px,calc(100vw - 12px));height:min(665px,max(230px,calc(100vh - 128px)),var(--page-panel-limit,100vh));margin:0;border-radius:17px;box-shadow:0 18px 55px #11243d35,0 2px 10px #11243d19;background:var(--paper);color:var(--fg);container-type:size;isolation:isolate}
 #toggle{display:flex;align-items:center;justify-content:center;gap:7px;background:var(--navy);color:white;border:1px solid #ffffff36;padding:4px 7px 4px 4px;font-size:13px;font-weight:640;box-shadow:0 4px 16px #14273f30;border-radius:30px;position:fixed;right:16px;bottom:74px;width:min(146px,calc(100vw - 12px));height:42px;user-select:none;touch-action:none;cursor:grab}
 #toggle:hover{color:var(--brand)}#toggle .avatar{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 1px #ffffff80;flex:none;background:var(--soft) var(--scene) var(--focus) 20%/auto 134% no-repeat}
 #toggle i{display:none;width:8px;height:8px;border-radius:50%;background:var(--brand)}
@@ -4034,11 +4034,25 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
 #parts .blocked .chunk,#parts .blocked small,#parts .blocked b,#results .blocked{color:var(--red);font-weight:650}
 #parts .blocked{background:color-mix(in srgb,var(--red) 7%,transparent)}
 #parts .alternate b{color:var(--accent);background:var(--tint)}
+.filterHead{display:flex;align-items:center;gap:7px;font-size:12px;margin:-5px 0 7px;min-height:27px}
+#filterSwitch{padding:2px 0;border:0;background:transparent;font-size:12px;font-weight:640;gap:7px;flex-shrink:0}
+#filterSwitch i{width:30px;height:17px;display:block;background:var(--hint);border-radius:20px;padding:3px;transition:background .14s}
+#filterSwitch i::before{content:"";width:11px;height:11px;border-radius:50%;display:block;background:white;box-shadow:0 1px 2px #0003;transition:transform .14s}
+#filterSwitch[aria-checked=true] i{background:var(--accent)}
+#filterSwitch[aria-checked=true] i::before{transform:translateX(13px)}
+:host([data-theme="夜航"]) #filterSwitch i::before{background:var(--paper)}
+#filterInfo{font-size:11px;color:var(--hint);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+#filterMode{padding:3px 4px;font-size:12px;flex-shrink:0;color:var(--accent);font-weight:600}
+#draftLabels{font-size:11px;color:var(--accent);margin:0 0 3px}
+#draftLabels[data-excluded]{color:var(--red)}
+#results button[data-tags]::before{content:attr(data-tags);font-size:10px;padding:2px 5px;margin-right:5px;background:var(--tint);color:var(--accent);border-radius:5px}
+@container(max-width:315px){.filterHead,#filterSwitch{gap:4px}#filterMode{font-size:11px;padding:3px 1px}#filterInfo{font-size:10px}}
+@media(prefers-reduced-motion:reduce){#filterSwitch i,#filterSwitch i::before{transition:none}}
 </style>
     <div id="windowFrame">
     <section hidden aria-label="白石真独轮车">
       <header id="moveWindow">
-        <h2>${badge}<span>白石真独轮车</span><small>1.1.1</small></h2>
+        <h2>${badge}<span>白石真独轮车</span><small>1.2.0</small></h2>
         <nav>${btn('theme','切换角色皮肤','palette')}${btn('initLayout','还原布局','layout')}<button id="mini" title="切换小窗模式">小窗</button>${btn('close','最小化','close')}</nav>
       </header>
       <main id="panelBody">
@@ -4058,6 +4072,13 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
         </div>
         <div class="track"><div id="meter"></div></div>
         <div id="resetPrompt" hidden>清空当前范围的抽取记录？<button id="resetYes">清空</button><button id="resetNo">取消</button></div>
+        <div class="filterBox">
+          <div class="filterHead">
+            <button type="button" id="filterSwitch" role="switch" aria-checked="false" aria-controls="filterMode" title="同时筛选露骨措辞、人身攻击和个人经历"><i aria-hidden="true"></i>内容筛选</button>
+            <span id="filterInfo" aria-live="polite"></span>
+            <select id="filterMode" aria-label="筛选方式" hidden><option value="hide">排除命中</option><option value="only">只看命中</option></select>
+          </div>
+        </div>
         <div class="searchWrap">${icon('find')}<input type="text" id="find" placeholder="搜索语录，或直接抽取" autocomplete="off" aria-label="搜索语录">${btn('browse','浏览语录','next')}</div>
         <div id="matches" hidden>
           <div class="listNav"><small id="pages"></small>${btn('prev','上一页','back')}${btn('next','下一页','next')}${btn('hideFind','收起语录','cross')}</div>
@@ -4066,10 +4087,11 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
         <aside id="blockLog" hidden aria-live="polite"><b>被屏蔽的弹幕</b><ol id="blockRows"></ol></aside>
         <div class="card">
           <div class="top"><label for="draft">弹幕草稿</label><span id="counter">0 字</span>${btn('mark','收藏这条原句','star')}</div>
+          <div id="draftLabels" hidden></div>
           <textarea rows="3" spellcheck="false" maxlength="12000" id="draft" aria-label="弹幕草稿" placeholder="抽一条语录，或在这里输入弹幕…"></textarea>
           <div class="cardBase"><span id="capacity"></span><label>句尾<select id="face" aria-label="句尾表情"><option value="">原文</option><option value="smart">按语气</option><option value="[捂脸]">捂脸</option><option value="[dog]">狗头</option></select></label></div>
         </div>
-        <label class="swap"><input id="swap" type="checkbox">被屏蔽时从全库补发一条短句</label>
+        <label class="swap"><input id="swap" type="checkbox">被屏蔽时补发一条符合筛选的短句</label>
         <div id="preview" hidden><div class="caption">发送预览<span id="partCount"></span></div><ol id="parts"></ol></div>
       </main>
       <footer>
@@ -4595,7 +4617,7 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     const list=GM_getValue(key,[]);
     return new Set(Array.isArray(list)?list.filter(i=>Number.isInteger(i)&&i>=0&&i<quotes.length):[]);
   };
-  const keys={blocked:'bsz.blocked.v2',swap:'bsz.swap',used:'bsz.drawn.v2',stars:'bsz.stars.v2',style:'bsz.theme',speed:'bsz.interval',face:'bsz.face',mode:'bsz.mode',pause:'bsz.rate',pace:'bsz.pace'};
+  const keys={filter:'bsz.filter.v1',blocked:'bsz.blocked.v2',swap:'bsz.swap',used:'bsz.drawn.v2',stars:'bsz.stars.v2',style:'bsz.theme',speed:'bsz.interval',face:'bsz.face',mode:'bsz.mode',pause:'bsz.rate',pace:'bsz.pace'};
   let blocked=readIds(keys.blocked);
   el('swap').checked=GM_getValue(keys.swap,true)!==false;
   const indexes=quotes.map((_,i)=>i);
@@ -4608,7 +4630,53 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
   const jobsLocked=()=>Boolean(working || running || active);
   const withLock=(name,fn,options={})=>navigator.locks?.request ?
     navigator.locks.request('bsz-wheel:'+name,options,fn) : fn();
-  function currentPool(){return scope==='star'?[...stars]:indexes;}
+  // Whole-quote tags in bank order: explicit language, attacks, personal stories.
+  // Store one preference; a multi-tagged line is counted and drawn only once.
+  const labels=['露骨措辞','人身攻击','个人经历'];
+  const categories=new Uint8Array(quotes.length);
+  const taggedIds=[[147,208,435,459,608,945,1048,1093,1146,1224,1282,1402,1589,1626,1679,1948,2154,2257,2260,2365,3192,3204,3355,3450,3628,3631,3632,3645,3802],[31,63,98,303,435,480,755,906,988,1206,1256,1409,1596,1600,1692,1700,1740,1752,1814,1850,1963,2039,2060,2075,2181,2206,2248,2314,2407,2410,2444,2566,2714,2823,2858,2860,3118,3477,3513,3534,3576,3803,3810],[31,38,61,71,81,89,91,95,98,174,175,199,214,223,284,301,370,398,404,405,442,448,522,525,528,570,580,606,607,695,720,784,797,813,949,1011,1093,1125,1192,1195,1202,1204,1207,1250,1281,1315,1322,1330,1361,1379,1410,1437,1449,1523,1524,1551,1618,1626,1727,1800,1801,1840,1873,2015,2020,2047,2096,2154,2163,2164,2167,2293,2339,2353,2361,2365,2435,2442,2538,2546,2547,2680,2777,2790,2792,2843,2917,2968,3035,3125,3159,3160,3286,3363,3454,3469,3487,3526,3568,3590,3591,3603,3605,3631,3632,3635,3688,3699,3710,3720,3725,3744,3804]];
+  taggedIds.forEach((ids,bit)=>{for(const i of ids)categories[i]|=1<<bit;});
+  const categoryText=i=>labels.filter((_,bit)=>categories[i]&(1<<bit)).join(' · ');
+  const bookIndex=new Map(searchKeys.map((key,i)=>[key,i]));
+  const draftIndex=()=>selected>=0&&quotes[selected]===draft.value?selected:(bookIndex.get(cleanQuery(draft.value))??-1);
+  function validPolicy(value){return value==='hide'||value==='only'?value:'off';}
+  let policy=validPolicy(GM_getValue(keys.filter,'off'));
+  const allowed=i=>i<0||policy==='off'||Boolean(categories[i])===(policy==='only');
+  function renderFilter(size){
+    const on=policy!=='off',only=policy==='only';
+    const total=scope==='star'?stars.size:indexes.length;
+    el('filterSwitch').setAttribute('aria-checked',String(on));
+    el('filterMode').hidden=!on;
+    el('filterMode').value=only?'only':'hide';
+    el('filterInfo').textContent=!on?'露骨措辞、人身攻击、个人经历':(only?'命中 '+countText(size):'排除 '+countText(total-size))+' 条';
+    el('filterInfo').title='按完整语录筛选露骨措辞、人身攻击和个人经历。同一条只计一次。';
+  }
+  function renderDraftFilter(){
+    const i=draftIndex(),excluded=!allowed(i);
+    const note=el('draftLabels'),tags=i>=0?categoryText(i):'';
+    note.textContent=excluded?'已筛掉这条语录，保留草稿。请换一条。':tags;
+    note.hidden=!note.textContent;
+    note.toggleAttribute('data-excluded',excluded);
+    return excluded;
+  }
+  function changeFilter(value,save){
+    policy=validPolicy(value);
+    if(save)GM_setValue(keys.filter,policy);
+    // A change in any tab also covers the remaining pieces and replacement.
+    if(active&&(!allowed(active.idInBook)||!allowed(active.alternateId))){
+      active.filtered=true;cancelActive();
+    }
+    page=0;el('resetPrompt').hidden=true;
+    if(save&&policy==='only')el('matches').hidden=false;
+    refreshStats();updateControls();
+    if(!jobsLocked())status(policy==='hide'?'已排除露骨措辞、人身攻击和个人经历。':policy==='only'?'仅显示和抽取命中三类之一的语录。':'筛选已关闭，恢复原来的语录范围。');
+  }
+  el('filterSwitch').onclick=()=>changeFilter(policy==='off'?'hide':'off',true);
+  el('filterMode').onchange=()=>changeFilter(el('filterMode').value==='only'?'only':'hide',true);
+
+  function unfilteredPool(){return scope==='star'?[...stars]:indexes;}
+  function currentPool(){const pool=unfilteredPool();return policy==='off'?pool:pool.filter(allowed);}
+
   function matching(){
     const q=cleanQuery(el('find').value);
     return q?currentPool().filter(i=>searchKeys[i].includes(q)):currentPool();
@@ -4617,7 +4685,8 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     const pool=currentPool();
     let left=0;
     for(const i of pool)if(!used.has(i)&&!blocked.has(i))left++;
-    el('favN').textContent=stars.size;
+    el('favN').textContent=policy==='off'?stars.size:[...stars].filter(allowed).length;
+    renderFilter(pool.length);
     el('progress').textContent='剩余 '+countText(left)+' / '+countText(pool.length);
     el('meter').style.width=(pool.length?left*100/pool.length:0)+'%';
     el('progress').title='当前范围内未抽取的语录数';
@@ -4635,13 +4704,15 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     page=Math.min(last-1,Math.max(0,page));
     el('matches').hidden=false;el('results').replaceChildren();
     el('prev').disabled=!page;el('next').disabled=page>=last-1;
-    el('pages').textContent=ids.length?countText(ids.length)+' 条  ·  '+(page+1)+' / '+last:scope==='star'&&!stars.size?'点草稿旁的星标收藏原句':'没有找到匹配的原句';
+    el('pages').textContent=ids.length?countText(ids.length)+' 条  ·  '+(page+1)+' / '+last:scope==='star'&&!stars.size?'点草稿旁的星标收藏原句':policy!=='off'?'当前筛选下无匹配语录':'没有找到匹配的原句';
     for(const i of ids.slice(page*perPage,(page+1)*perPage)){
       const item=document.createElement('button');
       item.type='button';item.textContent=(stars.has(i)?'★ ':'')+quotes[i];
       if(blocked.has(i)){item.className='blocked';item.textContent='已屏蔽 · '+item.textContent;}
-      item.title=quotes[i];item.disabled=jobsLocked();
-      item.onclick=()=>{if(jobsLocked())return;el('matches').hidden=true;putQuote(i,false);};
+      const labels=categoryText(i);
+      if(labels)item.dataset.tags=labels;
+      item.title=(labels?'【'+labels+'】 ':'')+quotes[i];item.disabled=jobsLocked();
+      item.onclick=()=>{if(jobsLocked()||!allowed(i))return;el('matches').hidden=true;putQuote(i,false);};
       el('results').append(item);
     }
   }
@@ -4658,7 +4729,7 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
       if(expected!==epoch || currentRoom!==roomId() || (run&&(running!==run||run.signal.aborted)))throw Error('抽取已取消。');
       used=readIds(keys.used);stars=readIds(keys.stars);
       const ids=matching();
-      if(!ids.length)throw Error(scope==='star'&&!stars.size?'收藏为空，先给喜欢的语录点星标。':'没有符合搜索条件的语录。');
+      if(!ids.length)throw Error(scope==='star'&&!stars.size?'收藏为空，先给喜欢的语录点星标。':policy!=='off'?'当前筛选下没有匹配语录，请调整关键词或筛选。':'没有符合搜索条件的语录。');
       blocked=readIds(keys.blocked);
       if(ids.every(i=>blocked.has(i)))throw Error('匹配的原句都已被屏蔽，请换一个关键词。');
       const fresh=ids.filter(i=>!used.has(i)&&!blocked.has(i));
@@ -4677,6 +4748,7 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     else if(box.bottom>view.bottom)body.scrollTop+=box.bottom-view.bottom+4;
   }
   function putQuote(i,byDraw=true){
+    if(!allowed(i))return;
     selected=i;draft.value=quotes[i];draft.scrollTop=0;
     revision++;record=null;el('matches').hidden=true;
     refreshStats();preview();updateControls();
@@ -4744,17 +4816,17 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
       const limits=currentLimits();
       used=readIds(keys.used);blocked=readIds(keys.blocked);
       const exclude=cleanQuery(job.text), prev=new Set(job.parts.map(cleanQuery));
-      const pool=indexes.filter(i=>!used.has(i)&&!blocked.has(i)&&i!==selected);
+      const pool=indexes.filter(i=>allowed(i)&&!used.has(i)&&!blocked.has(i)&&i!==selected);
       while(pool.length){
         const at=Math.floor(Math.random()*pool.length), i=pool[at];
         pool[at]=pool.at(-1);pool.pop();
         const s=quotes[i], key=searchKeys[i];
         // Use a single, unrelated short quote, never a modified or partial copy.
         if(!fits(s,limits)||prev.has(key)||exclude.includes(key)||key.includes(exclude)||
-          requiresReview(s)||/[死杀骂滚屎尿屁操艹傻性欲逼枪钱药炸抽刀裸毒私胸贱蠢赌爹妈血肛粪粑💩]|辱|歧视|私聊|打你|开房|人身|转账|达斯|给给|男同|女同|南梁|同性|\d{3}|https?|\bsm\b/i.test(s))continue;
+          /[舔死杀骂滚屎尿屁操艹傻性欲逼枪钱药炸抽刀裸毒私胸贱蠢赌爹妈血肛粪粑💩]|辱|歧视|私聊|打你|开房|人身|转账|达斯|给给|男同|女同|南梁|同性|\d{3}|https?|\bsm\b/i.test(s))continue;
         used.add(i);GM_setValue(keys.used,[...used]);refreshStats();return i;
       }
-      throw Error('已标红，本地语录库里没有可补发的未用短句。');
+      throw Error('已标红，当前范围没有可补发的未用短句。');
     });
   }
 
@@ -4780,8 +4852,9 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     else if(auto)setButton('draw','play','开始本房自动');
     else setButton('draw','draw',hasText?'换一条语录':'抽一条语录');
     el('draw').disabled=!currentRoom||(!running&&busy);
-    el('send').disabled=busy||!hasText||already||!currentRoom;
-    el('fill').disabled=busy||!hasText||already||!currentRoom;
+    const excluded=renderDraftFilter();
+    el('send').disabled=busy||!hasText||already||excluded||!currentRoom;
+    el('fill').disabled=el('send').disabled;
     el('manual').disabled=busy&&!running;
     el('auto').disabled=busy&&!running;
     el('cancel').disabled=!active||active.cancelled;
@@ -4824,6 +4897,7 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
   }
   async function submit(run=null){
     if(active)throw Error('有一条正在发送。');
+    if(!allowed(draftIndex()))throw Error('这条语录已被筛掉，请换一条。');
     const text=norm(draft.value);
     if(!text||!currentRoom||currentRoom!==roomId())throw Error('请先在当前直播间准备草稿。');
     if(record?.epoch===epoch&&record.attempts&&record.text===text)throw Error('这份草稿已经提交过，请换一条或编辑。');
@@ -4831,12 +4905,18 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     let limits=currentLimits(),cursor=0;
     const parts=splitText(plain,limits,face);
     if(!parts.length)throw Error('草稿为空。');
-    const job={id:++nextJob,substitute:-1,idInBook:selected>=0?selected:quotes.indexOf(text),rev:revision,epoch,room:currentRoom,run,text,parts,states:parts.map(()=>'待发送'),attempts:0,cancelled:false,controller:new AbortController()};
+    const job={id:++nextJob,substitute:-1,alternateId:-1,idInBook:draftIndex(),rev:revision,epoch,room:currentRoom,run,text,parts,states:parts.map(()=>'待发送'),attempts:0,cancelled:false,controller:new AbortController()};
     record=active=job;
     const repaint=()=>{if(record===job&&epoch===job.epoch)showParts(parts,job.states,job.substitute);};
     const check=()=>checkSession(job);
     const drawState=(i,t)=>{job.states[i]=t;repaint();};
     const checkRoom=()=>job.room===roomId()&&job.epoch===epoch;
+    let staged=null;
+    const stage=(box,value,prior=null)=>{
+      const old=box?.value;
+      fillNative(box,value,prior);
+      if(old==='')staged={box,value};
+    };
     repaint();updateControls();status('正在等待发送…');
     let sent=0;
     try{
@@ -4867,13 +4947,14 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
           const chunk=parts[i];
           if(!fits(chunk,limits))throw Error('本段超过直播间限制，请检查草稿。');
           const box=nativeBox();
-          fillNative(box,chunk);
+          stage(box,chunk);
           const button=await waitForSendControl(box,chunk,check);
           check();
           if(box!==nativeBox()||box.value!==chunk||button!==sendControl(box)||!sendEnabled(button))throw Error('直播间控件发生变化，本段未提交。');
           drawState(i,'等待回执');
           status('已提交第 '+(i+1)+'/'+parts.length+' 段，等待 B 站回执…');
           job.attempts++;
+          staged=null;
           const ack=await awaitNative(chunk,box,button);
           if(!checkRoom())throw Error('已切换直播间，停止等待。');
           drawState(i,ack.label);
@@ -4885,17 +4966,19 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
             if(!el('swap').checked)throw Error('本段被屏蔽，已停止原句。');
             const next=await pickAlternative(job,check);
             check();
+            if(!allowed(next))throw Error('筛选已改变，本次未补发。');
             const alternate=quotes[next],j=parts.length;
-            job.substitute=j;parts.push(alternate);job.states.push('待发送');repaint();
+            job.alternateId=next;job.substitute=j;parts.push(alternate);job.states.push('待发送');repaint();
             const newBox=nativeBox();
             if(!fits(alternate,currentLimits()))throw Error('本房上限发生变化，未补发。');
-            fillNative(newBox,alternate,chunk);
+            stage(newBox,alternate,chunk);
             const nextButton=await waitForSendControl(newBox,alternate,check);
             check();
             if(newBox!==nativeBox()||newBox.value!==alternate||nextButton!==sendControl(newBox)||!sendEnabled(nextButton))throw Error('弹幕框已变动，未补发。');
             drawState(j,'等待回执');
             status('已标红，正在补发一条其他短句…');
             job.attempts++;
+            staged=null;
             const subAck=await awaitNative(alternate,newBox,nextButton);
             if(!checkRoom())throw Error('直播间已切换，停止等待。');
             drawState(j,subAck.label);
@@ -4904,20 +4987,24 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
               throw Error('补发也被屏蔽，已标红并暂停。');
             }
             if(subAck.state==='rate')GM_setValue(keys.pause,Date.now());
-            if(subAck.state!=='ok')throw Error('补发未完成。'+subAck.label+'，已暂停。');
+            if(subAck.state!=='ok'){job.rejected=true;throw Error('补发未完成。'+subAck.label+'，已暂停。');}
             return;
           }
           if(ack.state==='rate')GM_setValue(keys.pause,Date.now());
-          if(ack.state!=='ok')throw Error(ack.label+'，不自动重发。');
+          if(ack.state!=='ok'){job.rejected=true;throw Error(ack.label+'，不自动重发。');}
           cursor+=chunk.length;sent++;
           if(!job.cancelled&&(!run||!run.signal.aborted))check();
         }
       },{signal:job.controller.signal});
       if(checkRoom())status(job.substitute>=0?'已屏蔽的弹幕已标红，补发的短句已接收。':'B 站已确认 '+sent+'/'+parts.length+' 段。','ok');
     }catch(e){
+      // Clear only an unsubmitted segment we inserted into a previously empty box.
+      if(job.filtered&&staged&&checkRoom()&&staged.box===nativeBox()&&staged.box.value===staged.value){
+        fillNative(staged.box,'',staged.value);
+      }
       for(let i=0;i<parts.length;i++)if(job.states[i]==='待发送'||job.states[i].startsWith('等待 '))job.states[i]='已停止';
       repaint();
-      if(job.cancelled){if(checkRoom())status('已停止连发，已确认 '+sent+'/'+parts.length+' 段。');return;}
+      if(job.cancelled&&!job.rejected){if(checkRoom())status('已停止连发，已确认 '+sent+'/'+parts.length+' 段。');return;}
       throw e;
     }finally{
       if(active===job)active=null;
@@ -4954,8 +5041,9 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
       if(!nativeBox())fillNative(null,'');
       if(nativeBox().value.trim())throw Error('直播间弹幕框已有草稿，已保留并停止自动。');
       const i=await drawOne(run.startEpoch,run);
-      checkRun(run);putQuote(i);
-      if(requiresReview(draft.value))throw Error('这条语录可能不适合直接公开，自动已暂停，请手动核对草稿。');
+      checkRun(run);
+      if(!allowed(i))continue;
+      putQuote(i);
       await submit(run);checkRun(run);
       if(el('pace').value==='activity'){
         status('本房运行中，等待其他观众发出新弹幕。');
@@ -4967,15 +5055,11 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
         while(performance.now()<due){
           checkRun(run);
           const remaining=due-performance.now(),left=Math.ceil(remaining/1000);
-          if(left!==last){last=left;status('整句已发完，'+left+' 秒后抽取下一条。');}
+          if(left!==last){last=left;status((record?.filtered?'已按新筛选停止本句，':'整句已发完，')+left+' 秒后抽取下一条。');}
           await delay(Math.max(0,Math.min(200,remaining)));
         }
       }
     }
-  }
-  function requiresReview(text){
-    if(/舔你的批|又丑又肥|被性骚扰了|要求线下见面等/.test(text))return true;
-    return /(?:跳楼|绳子玩荡秋千|麻绳栓灯|天台风|喝煤气|煤气的甜美|自杀|割手|自残|天台跳|跳下来试试|上吊|自尽|吞药|磕药|去死|打死你|杀了你|你妈死|强奸|开盒|裸照|裸聊|未成年人|约炮|色情|[0-9]{5,}|https?:\/\/|[Qq]{2}号|群号|密码|身份证|手机号)/u.test(text);
   }
   async function startAuto(){
     if(jobsLocked())return;
@@ -5094,6 +5178,7 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     status('已取消后续发送。已经提交的弹幕仍等待回执。');
   };
   el('fill').onclick=()=>manualAction(()=>{
+    if(!allowed(draftIndex()))throw Error('这条语录已被筛掉，请换一条。');
     if(currentRoom!==roomId())throw Error('直播间已变化，请重新选择。');
     const parts=splitText(draft.value,currentLimits(),el('face').value);
     if(!parts.length)throw Error('请先输入草稿。');
@@ -5118,6 +5203,7 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
   const watches={
     ...Object.fromEntries(Object.entries(geometryKeys).map(([kind,key])=>[key,value=>syncGeometry(kind,value)])),
     'layout-reset-v1':value=>{if(value&&value!==lastLayoutReset){lastLayoutReset=value;restoreInitialLayout(false);}},
+    [keys.filter]:v=>changeFilter(v,false),
     [keys.blocked]:()=>{blocked=readIds(keys.blocked);refreshStats();},
     [keys.swap]:v=>{if(!jobsLocked())el('swap').checked=v!==false;},
     [keys.used]:()=>{used=readIds(keys.used);refreshStats();},
