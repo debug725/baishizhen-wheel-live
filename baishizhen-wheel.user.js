@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         白石真独轮车
 // @namespace    urn:baishizhen-wheel:live
-// @version      1.1.0
+// @version      1.1.1
 // @description  B 站直播语录工具，内置三款白石真插画皮肤。可搜索、收藏、随机抽取，手动或定时发送。每 40 字或按房间更低上限分段，明确被屏蔽时标红并可换句。
 // @match        https://live.bilibili.com/*
 // @noframes
@@ -39,7 +39,7 @@ SOFTWARE.
 */
 // 窗口移动和原生输入框、回执适配沿用神童独轮车 2.6.7 的 MIT 授权代码。
 // https://greasyfork.org/scripts/609048
-// 语录只来自本次清理后的新文本。语录与发送进度均在本地处理。
+// 使用脱敏语录和后续补充文本。语录与发送进度均在本地处理。
 (() => {
   'use strict';
   const roomId = () => location.pathname.match(/^\/(?:blanc\/)?(\d+)\/?$/)?.[1] || '';
@@ -3846,7 +3846,16 @@ SOFTWARE.
     "今天居然是万圣节",
     "我要给你们推一个电影，特别好看呀我打算今天早点写完作业晚上看一下",
     "不算吧，定格动画",
-    "我来找你了👁️👁️👁️👁️"
+    "我来找你了👁️👁️👁️👁️",
+    "我想舔你的批",
+    "男同学你又丑又肥每次你给我发消息都透露着猥琐的气息感觉被性骚扰了知道不",
+    "最近都准备上大学的事，但实在是被莫名其妙的消息骚扰太多了；；深夜emo想和大家说一说……\n之前还在上高中的时候，有粉丝群里自称大公司运营的人联系我，给了一些建议。\n但后来对方从一开始的提建议，要求越来越多，直到突然来到我的城市要求线下见面等，我完全不能接受，最终拉黑ta并切断联系很久了。\n这件事让我非常困扰、也影响到我的精神状态，我当时也不太能处理这些情绪、处理的不是很成熟，忙着上学也没精力直播了。所以当时也没有和ttk讲这些事，怕你们担心，真的是非常非常抱歉。(＞_＜)\n从始至终我都只是想要被大家看到，被大家喜欢而已……\n这件事就到此为止吧，希望大家不要过度发散，我真的会很难过；；最后还是希望ttk天天开心呀！！！(^^)",
+    "深夜打字头有点晕可能会混乱，可能过两天就删了。ttk想我的话就多听听我的歌吧^_^！",
+    "嘘寒问暖不如打点巨款",
+    "如果连一杯奶茶钱你都觉得是付出的话 我们就不用继续下去了 🥺🥺",
+    "我求求你别发了 你当你是偶像剧男主吗",
+    "我从来没有见过这样表演型人格的人",
+    "真的耶你又丑又肥每次你给我发消息都透露着猥琐的气息感觉被性骚扰了知道不"
   ];
   const host = document.createElement('div');
   host.id = 'bsz-wheel';
@@ -4029,7 +4038,7 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     <div id="windowFrame">
     <section hidden aria-label="白石真独轮车">
       <header id="moveWindow">
-        <h2>${badge}<span>白石真独轮车</span><small>1.1.0</small></h2>
+        <h2>${badge}<span>白石真独轮车</span><small>1.1.1</small></h2>
         <nav>${btn('theme','切换角色皮肤','palette')}${btn('initLayout','还原布局','layout')}<button id="mini" title="切换小窗模式">小窗</button>${btn('close','最小化','close')}</nav>
       </header>
       <main id="panelBody">
@@ -4965,6 +4974,7 @@ output{display:block;color:var(--hint);font-size:12px;line-height:18px;min-heigh
     }
   }
   function requiresReview(text){
+    if(/舔你的批|又丑又肥|被性骚扰了|要求线下见面等/.test(text))return true;
     return /(?:跳楼|绳子玩荡秋千|麻绳栓灯|天台风|喝煤气|煤气的甜美|自杀|割手|自残|天台跳|跳下来试试|上吊|自尽|吞药|磕药|去死|打死你|杀了你|你妈死|强奸|开盒|裸照|裸聊|未成年人|约炮|色情|[0-9]{5,}|https?:\/\/|[Qq]{2}号|群号|密码|身份证|手机号)/u.test(text);
   }
   async function startAuto(){
